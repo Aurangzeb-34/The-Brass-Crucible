@@ -21,45 +21,21 @@ void Player::Render(SDL_Renderer* renderer) const {
     }
 }
 
-// Load and add an image with caller-specified placement and dimensions.
+// Load and add an image, using natural dimensions for negative width or height values.
 int Player::AddImage(SDL_Renderer* renderer, const std::string& filePath,
                      float x, float y, float width, float height) {
-    // Allocate placement data and load the texture before storing it.
     auto placedImage = std::make_unique<PlacedImage>();
     placedImage->image = std::make_unique<Image>(renderer, filePath);
     placedImage->x = x;
     placedImage->y = y;
-    placedImage->width = width;
-    placedImage->height = height;
 
-    // A failed load does not consume an image ID or remain in the collection.
     if (!placedImage->image->IsLoaded()) {
         return -1;
     }
 
-    // The vector index becomes the stable identifier for this session.
-    const int imageId = static_cast<int>(images.size());
-    images.push_back(std::move(placedImage));
-    return imageId;
-}
+    placedImage->width = width < 0.0f ? placedImage->image->Width() : width;
+    placedImage->height = height < 0.0f ? placedImage->image->Height() : height;
 
-// Load and add an image using its natural dimensions.
-int Player::AddImage(SDL_Renderer* renderer, const std::string& filePath,
-                     float x, float y) {
-    // Allocate placement data and load the texture before reading its size.
-    auto placedImage = std::make_unique<PlacedImage>();
-    placedImage->image = std::make_unique<Image>(renderer, filePath);
-    placedImage->x = x;
-    placedImage->y = y;
-    placedImage->width = placedImage->image->Width();
-    placedImage->height = placedImage->image->Height();
-
-    // Reject unloaded textures instead of adding invalid rendering data.
-    if (!placedImage->image->IsLoaded()) {
-        return -1;
-    }
-
-    // Assign the next vector index as the image ID.
     const int imageId = static_cast<int>(images.size());
     images.push_back(std::move(placedImage));
     return imageId;

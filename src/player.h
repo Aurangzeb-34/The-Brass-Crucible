@@ -19,12 +19,9 @@ public:
     // Renders all images placed for this player.
     void Render(SDL_Renderer* renderer) const;
 
-    // Loads an image and adds it at a position with an explicit size.
+    // Loads an image and adds it at a position. Negative dimensions use natural size.
     int AddImage(SDL_Renderer* renderer, const std::string& filePath,
-                 float x, float y, float width, float height);
-    // Loads an image and adds it at a position using its natural size.
-    int AddImage(SDL_Renderer* renderer, const std::string& filePath,
-                 float x, float y);
+                 float x, float y, float width = -1.0f, float height = -1.0f);
     // Moves a placed image to a new position.
     void SetImagePosition(int imageId, float x, float y);
     // Changes the width and height of a placed image.
