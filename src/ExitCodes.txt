@@ -2,13 +2,16 @@
 1:      General Error
 2:      CLI / Launch Error
 
-1x:     Window & Graphics.
+1x:     Window & Graphics
 10:     SDL_Init failed
 11:     Window creation failed
 12:     Renderer creation failed
 
 2x:     Audio
+20-29:  Reserved for audio errors
 
 3x:     Assets & I/O
+30-39:  Reserved for asset and I/O errors
 
 4x:     Input & Networking
+40-49:  Reserved for input and networking errors

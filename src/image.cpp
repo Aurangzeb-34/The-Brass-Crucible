@@ -2,6 +2,7 @@
 
 #include <SDL3_image/SDL_image.h>
 
+// Load a texture and cache its dimensions on successful construction.
 Image::Image(SDL_Renderer* renderer, const std::string& filePath) {
     texture = IMG_LoadTexture(renderer, filePath.c_str());
     if (!texture) {
@@ -12,29 +13,36 @@ Image::Image(SDL_Renderer* renderer, const std::string& filePath) {
     SDL_GetTextureSize(texture, &width, &height);
 }
 
+// Destroy the owned SDL texture when the image object is released.
 Image::~Image() {
     if (texture) {
         SDL_DestroyTexture(texture);
     }
 }
 
+// Return whether the texture was created successfully.
 bool Image::IsLoaded() const {
     return texture != nullptr;
 }
 
+// Return the cached texture width.
 float Image::Width() const {
     return width;
 }
 
+// Return the cached texture height.
 float Image::Height() const {
     return height;
 }
 
+// Render using the texture's original dimensions.
 void Image::Render(SDL_Renderer* renderer, float x, float y) const {
     Render(renderer, x, y, width, height);
 }
 
+// Render the texture into an SDL floating-point destination rectangle.
 void Image::Render(SDL_Renderer* renderer, float x, float y, float width, float height) const {
+    // Ignore rendering requests after a failed image load.
     if (!texture) {
         return;
     }
