@@ -25,15 +25,15 @@ bool Image::IsLoaded() const {
     return texture != nullptr;
 }
 
-// Return the cached texture width.
-float Image::Width() const {
-    return width;
-}
+struct dimensions {
+    float width;
+    float height;
+};
 
-// Return the cached texture height.
-float Image::Height() const {
-    return height;
-}
+// Return the cached texture dimensions.
+float Image::Width() const { return width; }
+float Image::Height() const { return height; }
+dimensions Image::Dimensions() const { return {width, height}; }
 
 // Render using the texture's original dimensions.
 void Image::Render(SDL_Renderer* renderer, float x, float y) const {
