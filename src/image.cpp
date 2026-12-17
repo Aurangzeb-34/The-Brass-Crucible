@@ -25,11 +25,6 @@ bool Image::IsLoaded() const {
     return texture != nullptr;
 }
 
-struct dimensions {
-    float width;
-    float height;
-};
-
 // Return the cached texture dimensions.
 float Image::Width() const { return width; }
 float Image::Height() const { return height; }
