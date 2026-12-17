@@ -4,6 +4,11 @@
 
 #include <string>
 
+struct dimensions {
+    float width;
+    float height;
+};
+
 // Owns an SDL texture loaded from an image file.
 class Image {
 public:
@@ -22,6 +27,8 @@ public:
     float Width() const;
     // Returns the texture height in pixels.
     float Height() const;
+    // Return the texture dimensions in pixels.
+    dimensions Dimensions() const;
     // Renders at the texture's natural size.
     void Render(SDL_Renderer* renderer, float x, float y) const;
     // Renders at an explicit destination width and height.
