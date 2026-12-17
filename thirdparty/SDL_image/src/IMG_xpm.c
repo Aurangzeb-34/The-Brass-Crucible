@@ -1,6 +1,6 @@
 /*
   SDL_image:  An example image loading library for use with SDL
-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
+  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the authors be held liable for any damages
@@ -159,9 +159,6 @@ static int add_colorhash(struct color_hash *hash,
     return 1;
 }
 
-/* fast lookup that works if cpp == 1 */
-#define QUICK_COLORHASH(hash, key) ((hash)->table[*(Uint8 *)(key)]->color)
-
 static Uint32 get_colorhash(struct color_hash *hash, const char *key, int cpp)
 {
     struct hash_entry *entry = hash->table[hash_key(key, cpp, hash->size)];
@@ -198,8 +195,7 @@ static int color_to_argb(char *spec, int speclen, Uint32 *argb)
         { "red",                  0xffFF0000 },
         { "green",                0xff00FF00 },
         { "blue",                 0xff0000FF },
-/* This table increases the size of the library by 40K, so it's disabled by default */
-#ifdef EXTENDED_XPM_COLORS
+#ifndef DISABLE_EXTENDED_XPM_COLORS
         { "aliceblue",            0xfff0f8ff },
         { "antiquewhite",         0xfffaebd7 },
         { "antiquewhite1",        0xffffefdb },
@@ -877,7 +873,7 @@ static int color_to_argb(char *spec, int speclen, Uint32 *argb)
         { "yellow3",              0xffCDCD00 },
         { "yellow4",              0xff8B8B00 },
         { "yellowgreen",          0xff9acd32 },
-#endif /* EXTENDED_XPM_COLORS */
+#endif /* !DISABLE_EXTENDED_XPM_COLORS */
     };
 
     if (spec[0] == '#') {
@@ -915,17 +911,15 @@ static int color_to_argb(char *spec, int speclen, Uint32 *argb)
     }
 }
 
-static char *linebuf;
-static size_t buflen;
-static char *error;
-
 /*
  * Read next line from the source.
  * If len > 0, it's assumed to be at least len chars (for efficiency).
  * Return NULL and set error upon EOF or parse error.
  */
-static char *get_next_line(char ***lines, SDL_IOStream *src, size_t len)
+static char *get_next_line(char ***lines, SDL_IOStream *src, size_t len, char **plinebuf, size_t *pbuflen, const char **error)
 {
+    char *linebuf = *plinebuf;
+    size_t buflen = *pbuflen;
     char *linebufnew;
 
     if (lines) {
@@ -935,24 +929,23 @@ static char *get_next_line(char ***lines, SDL_IOStream *src, size_t len)
         size_t n;
         do {
             if (SDL_ReadIO(src, &c, 1) != 1) {
-                error = "Premature end of data";
+                *error = "Premature end of data";
                 return NULL;
             }
         } while (c != '"');
         if (len) {
             len += 3;   /* "\",\n" */
             if (len > buflen){
-                buflen = len;
+                buflen = *pbuflen = len;
                 linebufnew = (char *)SDL_realloc(linebuf, buflen);
                 if (!linebufnew) {
-                    SDL_free(linebuf);
-                    error = "Out of memory";
+                    *error = "Out of memory";
                     return NULL;
                 }
-                linebuf = linebufnew;
+                linebuf = *plinebuf = linebufnew;
             }
             if (SDL_ReadIO(src, linebuf, len) != len) {
-                error = "Premature end of data";
+                *error = "Premature end of data";
                 return NULL;
             }
             n = len - 1;
@@ -963,16 +956,16 @@ static char *get_next_line(char ***lines, SDL_IOStream *src, size_t len)
                     if (buflen == 0)
                         buflen = 16;
                     buflen *= 2;
+                    *pbuflen = buflen;
                     linebufnew = (char *)SDL_realloc(linebuf, buflen);
                     if (!linebufnew) {
-                        SDL_free(linebuf);
-                        error = "Out of memory";
+                        *error = "Out of memory";
                         return NULL;
                     }
-                    linebuf = linebufnew;
+                    linebuf = *plinebuf = linebufnew;
                 }
                 if (SDL_ReadIO(src, linebuf + n, 1) != 1) {
-                    error = "Premature end of data";
+                    *error = "Premature end of data";
                     return NULL;
                 }
             } while (linebuf[n++] != '"');
@@ -1011,10 +1004,9 @@ static SDL_Surface *load_xpm(char **xpm, SDL_IOStream *src, bool force_32bit)
     char *line;
     char ***xpmlines = NULL;
     size_t pixels_len;
-
-    error = NULL;
-    linebuf = NULL;
-    buflen = 0;
+    const char *error = NULL;
+    char *linebuf = NULL;
+    size_t buflen = 0;
 
     if (src)
         start = SDL_TellIO(src);
@@ -1022,7 +1014,7 @@ static SDL_Surface *load_xpm(char **xpm, SDL_IOStream *src, bool force_32bit)
     if (xpm)
         xpmlines = &xpm;
 
-    line = get_next_line(xpmlines, src, 0);
+    line = get_next_line(xpmlines, src, 0, &linebuf, &buflen, &error);
     if (!line)
         goto done;
     /*
@@ -1085,17 +1077,21 @@ static SDL_Surface *load_xpm(char **xpm, SDL_IOStream *src, bool force_32bit)
     }
     for (index = 0; index < ncolors; ++index ) {
         char *p;
-        line = get_next_line(xpmlines, src, 0);
+        line = get_next_line(xpmlines, src, 0, &linebuf, &buflen, &error);
         if (!line)
             goto done;
 
         p = line + cpp + 1;
+        if (p >= (line + SDL_strlen(line))) {
+            error = "Invalid color specification";
+            goto done;
+        }
 
         /* parse a colour definition */
         for (;;) {
             char nametype;
             char *colname;
-            Uint32 argb, pixel;
+            Uint32 argb, pixelvalue;
 
             SKIPSPACE(p);
             if (!*p) {
@@ -1120,14 +1116,14 @@ static SDL_Surface *load_xpm(char **xpm, SDL_IOStream *src, bool force_32bit)
                 c->r = (Uint8)(argb >> 16);
                 c->g = (Uint8)(argb >> 8);
                 c->b = (Uint8)(argb);
-                pixel = index;
+                pixelvalue = index;
                 if (argb == 0x00000000) {
-                    SDL_SetSurfaceColorKey(image, true, pixel);
+                    SDL_SetSurfaceColorKey(image, true, pixelvalue);
                 }
             } else {
-                pixel = argb;
+                pixelvalue = argb;
             }
-            add_colorhash(colors, nextkey, cpp, pixel);
+            add_colorhash(colors, nextkey, cpp, pixelvalue);
             nextkey += cpp;
             break;
         }
@@ -1137,16 +1133,18 @@ static SDL_Surface *load_xpm(char **xpm, SDL_IOStream *src, bool force_32bit)
     pixels_len = w * cpp;
     dst = (Uint8 *)image->pixels;
     for (y = 0; y < h; y++) {
-        line = get_next_line(xpmlines, src, pixels_len);
+        line = get_next_line(xpmlines, src, pixels_len, &linebuf, &buflen, &error);
         if (!line)
             goto done;
 
         if (indexed) {
             /* optimization for some common cases */
             if (cpp == 1)
-                for (x = 0; x < w; x++)
-                    dst[x] = (Uint8)QUICK_COLORHASH(colors,
-                                 line + x);
+                for (x = 0; x < w; x++) {
+                    /* fast lookup that works if cpp == 1 */
+                    const struct hash_entry *entry = colors->table[*(Uint8 *)(line + x)];
+                    dst[x] = entry ? (Uint8) entry->color : 0;
+                }
             else
                 for (x = 0; x < w; x++)
                     dst[x] = (Uint8)get_colorhash(colors,
@@ -1208,9 +1206,6 @@ SDL_Surface *IMG_ReadXPMFromArrayToRGB888(char **xpm)
 }
 
 #else  /* not LOAD_XPM */
-#if defined(_MSC_VER) && _MSC_VER >= 1300
-#pragma warning(disable : 4100) /* warning C4100: 'op' : unreferenced formal parameter */
-#endif
 
 /* See if an image is contained in a data source */
 bool IMG_isXPM(SDL_IOStream *src)
@@ -1218,20 +1213,22 @@ bool IMG_isXPM(SDL_IOStream *src)
     return false;
 }
 
-
 /* Load a XPM type image from an SDL datasource */
 SDL_Surface *IMG_LoadXPM_IO(SDL_IOStream *src)
 {
+    SDL_SetError("SDL_image built without XPM support");
     return NULL;
 }
 
 SDL_Surface *IMG_ReadXPMFromArray(char **xpm)
 {
+    SDL_SetError("SDL_image built without XPM support");
     return NULL;
 }
 
 SDL_Surface *IMG_ReadXPMFromArrayToRGB888(char **xpm)
 {
+    SDL_SetError("SDL_image built without XPM support");
     return NULL;
 }
 

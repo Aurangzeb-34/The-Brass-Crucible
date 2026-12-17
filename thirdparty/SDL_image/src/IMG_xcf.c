@@ -1,6 +1,6 @@
 /*
   SDL_image:  An example image loading library for use with SDL
-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
+  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the authors be held liable for any damages
@@ -34,6 +34,7 @@
 #ifndef SDL_SIZE_MAX
 #define SDL_SIZE_MAX ((size_t)-1)
 #endif
+#define MAX_XCF_SIZE    20000   /* arbitrary limit to avoid integer overflow. */
 
 #ifdef DEBUG
 static char prop_names [][30] = {
@@ -237,8 +238,15 @@ static char *read_string(SDL_IOStream *src)
     char *data = NULL;
 
     if (SDL_ReadU32BE(src, &tmp)) {
+        if (tmp == 0) {
+            data = (char *) SDL_malloc(1);
+            if (data) {
+                data[0] = 0;
+            }
+            return data;
+        }
         remaining = SDL_GetIOSize(src) - SDL_TellIO(src);
-        if (tmp <= remaining) {
+        if ((Sint32)tmp > 0 && tmp <= remaining) {
             data = (char *)SDL_malloc(tmp);
             if (data) {
                 if (SDL_ReadIO(src, data, tmp) == tmp) {
@@ -361,6 +369,13 @@ static xcf_header *read_xcf_header(SDL_IOStream *src)
         free_xcf_header(h);
         return NULL;
     }
+
+    if ((h->width > MAX_XCF_SIZE) || (h->height > MAX_XCF_SIZE)) {
+        SDL_SetError("Gimp image too large (%ux%u)", (unsigned int)h->width, (unsigned int)h->height);
+        free_xcf_header(h);
+        return NULL;
+    }
+
     if (h->sign[9] == 'v' && h->sign[10] >= '0' && h->sign[10] <= '9' && h->sign[11] >= '0' && h->sign[11] <= '9' && h->sign[12] >= '0' && h->sign[12] <= '9')
         h->file_version = (h->sign[10] - '0') * 100 + (h->sign[11] - '0') * 10 + (h->sign[12] - '0');
     else
@@ -439,6 +454,12 @@ static xcf_layer *read_xcf_layer(SDL_IOStream *src, const xcf_header *h)
         return NULL;
     }
 
+    if ((l->width > MAX_XCF_SIZE) || (l->height > MAX_XCF_SIZE)) {
+        SDL_SetError("Gimp layer too large (%ux%u)", (unsigned int)l->width, (unsigned int)l->height);
+        free_xcf_layer(l);
+        return NULL;
+    }
+
     l->name = read_string(src);
 #ifdef DEBUG
     SDL_Log("layer (%d,%d) type=%u '%s'\n", l->width, l->height, l->layer_type, l->name);
@@ -484,6 +505,12 @@ static xcf_channel *read_xcf_channel(SDL_IOStream *src, const xcf_header *h)
     }
     if (!SDL_ReadU32BE(src, &l->width) ||
         !SDL_ReadU32BE(src, &l->height)) {
+        free_xcf_channel(l);
+        return NULL;
+    }
+
+    if ((l->width > MAX_XCF_SIZE) || (l->height > MAX_XCF_SIZE)) {
+        SDL_SetError("Gimp channel too large (%ux%u)", (unsigned int)l->width, (unsigned int)l->height);
         free_xcf_channel(l);
         return NULL;
     }
@@ -548,6 +575,12 @@ static xcf_hierarchy *read_xcf_hierarchy(SDL_IOStream *src, const xcf_header *he
         return NULL;
     }
 
+    if ((h->width > MAX_XCF_SIZE) || (h->height > MAX_XCF_SIZE)) {
+        SDL_SetError("Gimp image too large (%ux%u)", (unsigned int)h->width, (unsigned int)h->height);
+        free_xcf_hierarchy(h);
+        return NULL;
+    }
+
     i = 0;
     do {
         h->level_file_offsets = (Uint64 *)SDL_realloc(h->level_file_offsets, sizeof(*h->level_file_offsets) * (i+1));
@@ -574,14 +607,26 @@ static xcf_level *read_xcf_level(SDL_IOStream *src, const xcf_header *h)
     if (!l) {
         return NULL;
     }
-    if (!SDL_ReadU32BE (src, &l->width) ||
-        !SDL_ReadU32BE (src, &l->height)) {
+    if (!SDL_ReadU32BE(src, &l->width) ||
+        !SDL_ReadU32BE(src, &l->height)) {
         free_xcf_level(l);
+        return NULL;
+    }
+
+    if ((l->width > MAX_XCF_SIZE) || (l->height > MAX_XCF_SIZE)) {
+        SDL_SetError("Gimp level too large (%ux%u)", (unsigned int)l->width, (unsigned int)l->height);
+        free_xcf_level(l);
+        return NULL;
     }
 
     i = 0;
     do {
-        l->tile_file_offsets = (Uint64 *)SDL_realloc(l->tile_file_offsets, sizeof(*l->tile_file_offsets) * (i+1));
+        Uint64 *tile_file_offsets = (Uint64 *)SDL_realloc(l->tile_file_offsets, sizeof(*l->tile_file_offsets) * (i+1));
+        if (!tile_file_offsets) {
+            free_xcf_level(l);
+            return NULL;
+        }
+        l->tile_file_offsets = tile_file_offsets;
         l->tile_file_offsets[i] = read_offset(src, h);
     } while (l->tile_file_offsets[i++]);
 
@@ -596,9 +641,11 @@ static void free_xcf_tile(unsigned char *t)
 static unsigned char *load_xcf_tile_none (SDL_IOStream *src, size_t len, int bpp, int x, int y)
 {
     unsigned char *load = NULL;
-    (void)bpp;
-    (void)x;
-    (void)y;
+
+    if (len < (size_t)(x * y * bpp)) {
+        SDL_SetError("Gimp image invalid tile offsets");
+        return NULL;
+    }
 
     load = (unsigned char *)SDL_malloc(len);
     if (load != NULL) {
@@ -613,6 +660,7 @@ static unsigned char *load_xcf_tile_none (SDL_IOStream *src, size_t len, int bpp
 static unsigned char *load_xcf_tile_rle(SDL_IOStream *src, size_t len, int bpp, int x, int y)
 {
     unsigned char *load, *t, *data, *d;
+    const unsigned char *load_end;
     int i, size, j, length;
     unsigned char val;
     size_t amount_read;
@@ -631,24 +679,36 @@ static unsigned char *load_xcf_tile_rle(SDL_IOStream *src, size_t len, int bpp, 
         SDL_free(load);
         return NULL;
     }
+    load_end = (load + amount_read);
 
     data = (unsigned char *)SDL_calloc(1, x*y*bpp);
+    if (!data) {
+        SDL_free(load);
+        return NULL;
+    }
+    unsigned char *data_end = data + x*y*bpp;
     for (i = 0; i < bpp; i++) {
         d = data + i;
         size = x*y;
 
         while (size > 0) {
+            if (t >= load_end) {
+                break;    /* bogus data */
+            }
             val = *t++;
 
             length = val;
             if (length >= 128) {
                 length = 255 - (length - 1);
                 if (length == 128) {
-                    length = (*t << 8) + t[1];
+                    if ((load_end - t) < 2) {
+                        break;    /* bogus data */
+                    }
+                    length = (t[0] << 8) | t[1];
                     t += 2;
                 }
 
-                if (((size_t)(t - load) + length) >= amount_read) {
+                if (length > (load_end - t)) {
                     break;    /* bogus data */
                 } else if (length > size) {
                     break;    /* bogus data */
@@ -657,17 +717,23 @@ static unsigned char *load_xcf_tile_rle(SDL_IOStream *src, size_t len, int bpp, 
                 size -= length;
 
                 while (length-- > 0) {
+                    if (d >= data_end) {
+                        break;
+                    }
                     *d = *t++;
                     d += bpp;
                 }
             } else {
                 length += 1;
                 if (length == 128) {
-                    length = (*t << 8) + t[1];
+                    if ((load_end - t) < 2) {
+                        break;    /* bogus data */
+                    }
+                    length = (t[0] << 8) | t[1];
                     t += 2;
                 }
 
-                if (((size_t)(t - load)) >= amount_read) {
+                if (t >= load_end) {
                     break;    /* bogus data */
                 } else if (length > size) {
                     break;    /* bogus data */
@@ -678,6 +744,9 @@ static unsigned char *load_xcf_tile_rle(SDL_IOStream *src, size_t len, int bpp, 
                 val = *t++;
 
                 for (j = 0; j < length; j++) {
+                    if (d >= data_end) {
+                        break;
+                    }
                     *d = val;
                     d += bpp;
                 }
@@ -721,9 +790,9 @@ static void create_channel_surface(SDL_Surface *surf, xcf_image_type itype, Uint
 static int
 do_layer_surface(SDL_Surface *surface, SDL_IOStream *src, xcf_header *head, xcf_layer *layer, load_tile_type load_tile)
 {
-    xcf_hierarchy  *hierarchy;
-    xcf_level      *level;
-    unsigned char  *tile;
+    xcf_hierarchy  *hierarchy = NULL;
+    xcf_level      *level = NULL;
+    unsigned char  *tile = NULL;
     Uint8          *p8;
     Uint32         *p;
     int            i, j;
@@ -735,30 +804,37 @@ do_layer_surface(SDL_Surface *surface, SDL_IOStream *src, xcf_header *head, xcf_
         return 1;
     }
     hierarchy = read_xcf_hierarchy(src, head);
+    if (!hierarchy) {
+        SDL_SetError("Failed to read XCF image hierarchy");
+        goto error;
+    }
 
     if (hierarchy->bpp > 4) {  /* unsupported. */
         SDL_SetError("Unknown Gimp image bpp (%u)", (unsigned int) hierarchy->bpp);
-        free_xcf_hierarchy(hierarchy);
-        return 1;
-    }
-
-    if ((hierarchy->width > 20000) || (hierarchy->height > 20000)) {  /* arbitrary limit to avoid integer overflow. */
-        SDL_SetError("Gimp image too large (%ux%u)", (unsigned int) hierarchy->width, (unsigned int) hierarchy->height);
-        free_xcf_hierarchy(hierarchy);
-        return 1;
+        goto error;
     }
 
     level = NULL;
     for (i = 0; hierarchy->level_file_offsets[i]; i++) {
-        if (SDL_SeekIO(src, hierarchy->level_file_offsets[i], SDL_IO_SEEK_SET) < 0)
-            break;
         if (i > 0) /* skip level except the 1st one, just like GIMP does */
             continue;
+
+        if (SDL_SeekIO(src, hierarchy->level_file_offsets[i], SDL_IO_SEEK_SET) < 0) {
+            SDL_SetError("Gimp image invalid level offset");
+            goto error;
+        }
+
         level = read_xcf_level(src, head);
+        if (!level) {
+            goto error;
+        }
 
         ty = tx = 0;
         for (j = 0; level->tile_file_offsets[j]; j++) {
-            SDL_SeekIO(src, level->tile_file_offsets[j], SDL_IO_SEEK_SET);
+            if (SDL_SeekIO(src, level->tile_file_offsets[j], SDL_IO_SEEK_SET) < 0) {
+                SDL_SetError("Gimp image invalid tile offsets");
+                goto error;
+            }
             ox = tx + 64 > level->width ? level->width % 64 : 64;
             oy = ty + 64 > level->height ? level->height % 64 : 64;
             length = ox*oy*6;
@@ -773,17 +849,18 @@ do_layer_surface(SDL_Surface *surface, SDL_IOStream *src, xcf_header *head, xcf_
                 tile = NULL;
             }
             if (!tile) {
-                if (hierarchy) {
-                    free_xcf_hierarchy(hierarchy);
-                }
-                if (level) {
-                    free_xcf_level(level);
-                }
-                return 1;
+                goto error;
             }
 
             p8 = tile;
             p = (Uint32 *) p8;
+
+            /* Bounds check: reject layer if tile data exceeds buffer */
+            if ((Uint64)ox * oy * hierarchy->bpp > (Uint64)(hierarchy->width * hierarchy->height * hierarchy->bpp)) {
+                SDL_SetError("Gimp image invalid tile");
+                goto error;
+            }
+
             for (y = ty; y < ty + oy; y++) {
                 if ((y >= (Uint32)surface->h) || ((tx+ox) > (Uint32)surface->w)) {
                     break;
@@ -808,30 +885,31 @@ do_layer_surface(SDL_Surface *surface, SDL_IOStream *src, xcf_header *head, xcf_
                     switch (head->image_type) {
                     case IMAGE_INDEXED:
                         for (x = tx; x < tx + ox; x++) {
-                            *row = ((Uint32)(head->cm_map[*p8 * 3]) << 16);
-                            *row |= ((Uint32)(head->cm_map[*p8 * 3 + 1]) << 8);
-                            *row |= ((Uint32)(head->cm_map[*p8++ * 3 + 2]) << 0);
-                            *row |= ((Uint32)*p8++ << 24);
-                            row++;
+                            Uint8 c = *p8++;
+                            Uint8 a = *p8++;
+                            if (c < head->cm_num) {
+                                *row++ = ((Uint32)(head->cm_map[c * 3]) << 16) |
+                                         ((Uint32)(head->cm_map[c * 3 + 1]) << 8) |
+                                         ((Uint32)(head->cm_map[c * 3 + 2]) << 0) |
+                                         ((Uint32)a << 24);
+                            } else {
+                                *row++ = 0;
+                            }
                         }
                         break;
                     case IMAGE_GREYSCALE:
                         for (x = tx; x < tx + ox; x++) {
-                            *row = ((Uint32)*p8 << 16);
-                            *row |= ((Uint32)*p8 << 8);
-                            *row |= ((Uint32)*p8++ << 0);
-                            *row |= ((Uint32)*p8++ << 24);
-                            row++;
+                            Uint8 c = *p8++;
+                            Uint8 a = *p8++;
+                            *row++ = ((Uint32)c << 16) |
+                                     ((Uint32)c << 8) |
+                                     ((Uint32)c << 0) |
+                                     ((Uint32)a << 24);
                         }
                         break;
                     default:
                         SDL_SetError("Unknown Gimp image type (%" SDL_PRIu32 ")", head->image_type);
-                        if (hierarchy) {
-                            free_xcf_hierarchy(hierarchy);
-                        }
-                        if (level)
-                            free_xcf_level(level);
-                        return 1;
+                        goto error;
                     }
                     break;
                 case 1:
@@ -839,36 +917,35 @@ do_layer_surface(SDL_Surface *surface, SDL_IOStream *src, xcf_header *head, xcf_
                     switch (head->image_type) {
                     case IMAGE_INDEXED:
                         for (x = tx; x < tx + ox; x++) {
-                            *row++ = 0xFF000000
-                                | ((Uint32)(head->cm_map[*p8 * 3]) << 16)
-                                | ((Uint32)(head->cm_map[*p8 * 3 + 1]) << 8)
-                                | ((Uint32)(head->cm_map[*p8 * 3 + 2]) << 0);
-                            p8++;
+                            Uint8 c = *p8++;
+                            if (c < head->cm_num) {
+                                *row++ = 0xFF000000 |
+                                         ((Uint32)(head->cm_map[c * 3]) << 16) |
+                                         ((Uint32)(head->cm_map[c * 3 + 1]) << 8) |
+                                         ((Uint32)(head->cm_map[c * 3 + 2]) << 0);
+                            } else {
+                                *row++ = 0;
+                            }
                         }
                         break;
                     case IMAGE_GREYSCALE:
                         for (x = tx; x < tx + ox; x++) {
-                            *row++ = 0xFF000000
-                                | (((Uint32)(*p8)) << 16)
-                                | (((Uint32)(*p8)) << 8)
-                                | (((Uint32)(*p8)) << 0);
-                            ++p8;
+                            Uint8 c = *p8++;
+                            *row++ = 0xFF000000 |
+                                     (((Uint32)c) << 16) |
+                                     (((Uint32)c) << 8) |
+                                     (((Uint32)c) << 0);
                         }
                         break;
                     default:
-                        SDL_SetError("Unknown Gimp image type (%" SDL_PRIu32 ")\n", head->image_type);
-                        if (tile)
-                            free_xcf_tile(tile);
-                        if (level)
-                            free_xcf_level(level);
-                        if (hierarchy)
-                            free_xcf_hierarchy(hierarchy);
-                        return 1;
+                        SDL_SetError("Unknown Gimp image type (%" SDL_PRIu32 ")", head->image_type);
+                        goto error;
                     }
                     break;
                 }
             }
             free_xcf_tile(tile);
+            tile = NULL;
 
             tx += 64;
             if (tx >= level->width) {
@@ -880,20 +957,27 @@ do_layer_surface(SDL_Surface *surface, SDL_IOStream *src, xcf_header *head, xcf_
             }
         }
         free_xcf_level(level);
+        level = NULL;
     }
 
     free_xcf_hierarchy(hierarchy);
 
     return 0;
+
+error:
+    free_xcf_tile(tile);
+    free_xcf_level(level);
+    free_xcf_hierarchy(hierarchy);
+    return 1;
 }
 
 SDL_Surface *IMG_LoadXCF_IO(SDL_IOStream *src)
 {
     Sint64 start;
     const char *error = NULL;
-    SDL_Surface *surface, *lays;
+    SDL_Surface *surface, *lays = NULL;
     xcf_header *head;
-    xcf_layer    *layer;
+    xcf_layer    *layer = NULL;
     xcf_channel **channel = NULL;
     int chnls = 0;
     int i, offsets;
@@ -952,12 +1036,18 @@ SDL_Surface *IMG_LoadXCF_IO(SDL_IOStream *src)
     /* Blit layers backwards, because Gimp saves them highest first */
     for (i = offsets; i > 0; i--) {
         SDL_Rect rs, rd;
-        SDL_SeekIO(src, head->layer_file_offsets[i-1], SDL_IO_SEEK_SET);
+        if (SDL_SeekIO(src, head->layer_file_offsets[i-1], SDL_IO_SEEK_SET) < 0) {
+            error = "invalid layer offset";
+            goto done;
+        }
 
         layer = read_xcf_layer(src, head);
         if (layer != NULL) {
             if (layer->visible) {
-                do_layer_surface(lays, src, head, layer, load_tile);
+                if (do_layer_surface(lays, src, head, layer, load_tile) != 0) {
+                    error = SDL_GetError();
+                    goto done;
+                }
                 rs.x = 0;
                 rs.y = 0;
                 rs.w = layer->width;
@@ -970,9 +1060,11 @@ SDL_Surface *IMG_LoadXCF_IO(SDL_IOStream *src)
                 SDL_BlitSurface(lays, &rs, surface, &rd);
             }
             free_xcf_layer(layer);
+            layer = NULL;
         }
     }
     SDL_DestroySurface(lays);
+    lays = NULL;
 
     SDL_SeekIO(src, fp, SDL_IO_SEEK_SET);
 
@@ -1010,6 +1102,9 @@ SDL_Surface *IMG_LoadXCF_IO(SDL_IOStream *src)
     }
 
 done:
+    free_xcf_layer(layer);
+    SDL_DestroySurface(lays);
+
     for (i = 0; i < chnls; i++) {
         free_xcf_channel(channel[i]);
     }
@@ -1029,9 +1124,6 @@ done:
 }
 
 #else
-#if defined(_MSC_VER) && _MSC_VER >= 1300
-#pragma warning(disable : 4100) /* warning C4100: 'op' : unreferenced formal parameter */
-#endif
 
 /* See if an image is contained in a data source */
 bool IMG_isXCF(SDL_IOStream *src)
@@ -1042,6 +1134,7 @@ bool IMG_isXCF(SDL_IOStream *src)
 /* Load a XCF type image from an SDL datasource */
 SDL_Surface *IMG_LoadXCF_IO(SDL_IOStream *src)
 {
+    SDL_SetError("SDL_image built without XCF support");
     return NULL;
 }
 

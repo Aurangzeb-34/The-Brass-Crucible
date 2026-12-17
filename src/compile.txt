@@ -1,1 +1,32 @@
 cmake -B build/linux -DCMAKE_BUILD_TYPE=Debug && cmake --build build/linux -j$(nproc) && ./build/linux/The-Brass-Crucible
+
+
+
+# Update SDL and SDL_image to their latest release tags.
+
+set -eu
+
+for repo in thirdparty/SDL thirdparty/SDL_image; do
+  if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "$repo is missing or is not a Git repository" >&2
+    exit 1
+  fi
+
+  git -C "$repo" fetch --quiet --force --tags origin
+  latest=$(git -C "$repo" tag --list 'release-*' --sort=-version:refname | head -n 1)
+
+  if [ -z "$latest" ]; then
+    echo "No release tags found for $repo" >&2
+    exit 1
+  fi
+
+  current=$(git -C "$repo" rev-parse HEAD)
+  target=$(git -C "$repo" rev-parse "$latest^{commit}")
+
+  if [ "$current" = "$target" ] && [ -z "$(git -C "$repo" status --porcelain)" ]; then
+    echo "$repo is already at $latest"
+  else
+    echo "Replacing tracked files in $repo with $latest"
+    git -C "$repo" checkout --detach --force "$latest"
+  fi
+done

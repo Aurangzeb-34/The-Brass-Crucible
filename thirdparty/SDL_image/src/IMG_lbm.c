@@ -1,6 +1,6 @@
 /*
   SDL_image:  An example image loading library for use with SDL
-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
+  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the authors be held liable for any damages
@@ -142,7 +142,8 @@ SDL_Surface *IMG_LoadLBM_IO(SDL_IOStream *src )
 
     nbcolors = 0;
 
-    SDL_memset( &bmhd, 0, sizeof( BMHD ) );
+    SDL_zeroa(colormap);
+    SDL_zero(bmhd);
     flagHAM = 0;
     flagEHB = 0;
 
@@ -234,6 +235,26 @@ SDL_Surface *IMG_LoadLBM_IO(SDL_IOStream *src )
 
     nbplanes = bmhd.planes;
 
+    /* Sanity check: nbplanes must not exceed 8 for paletted images.
+       Higher values cause 1<<nbplanes to exceed the 256-entry palette.
+       For HAM, only 6 (HAM6) and 8 (HAM8) are valid. */
+    if (!pbm) {
+        bool valid = false;
+        if (flagHAM) {
+            if (nbplanes == 6 || nbplanes == 8) {
+                valid = true;
+            }
+        } else {
+            if (nbplanes <= 8 || nbplanes == 24) {
+                valid = true;
+            }
+        }
+        if (!valid) {
+            SDL_SetError("LBM: invalid number of bitplanes (%u)", nbplanes);
+            goto done;
+        }
+    }
+
     if ( pbm )                         /* File format : 'Packed Bitmap' */
     {
         bytesperline *= 8;
@@ -296,7 +317,7 @@ SDL_Surface *IMG_LoadLBM_IO(SDL_IOStream *src )
         /* The 32 last colors are the same but divided by 2 */
         /* Some Amiga pictures save 64 colors with 32 last wrong colors, */
         /* they shouldn't !, and here we overwrite these 32 bad colors. */
-        if ( (nbcolors==32 || flagEHB ) && (1<<nbplanes)==64 )
+        if ( (nbplanes == 6) && (flagEHB || nbcolors <= 32) )
         {
             nbcolors = 64;
             ptr = &colormap[0];
@@ -503,9 +524,6 @@ done:
 }
 
 #else /* LOAD_LBM */
-#if defined(_MSC_VER) && _MSC_VER >= 1300
-#pragma warning(disable : 4100) /* warning C4100: 'op' : unreferenced formal parameter */
-#endif
 
 /* See if an image is contained in a data source */
 bool IMG_isLBM(SDL_IOStream *src)
@@ -516,6 +534,7 @@ bool IMG_isLBM(SDL_IOStream *src)
 /* Load an IFF type image from an SDL datasource */
 SDL_Surface *IMG_LoadLBM_IO(SDL_IOStream *src)
 {
+    SDL_SetError("SDL_image built without LBM support");
     return NULL;
 }
 

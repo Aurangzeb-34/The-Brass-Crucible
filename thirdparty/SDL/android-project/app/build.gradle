@@ -2,11 +2,12 @@ plugins {
      id 'com.android.application'
 }
 
-def buildWithCMake = true
+def buildWithCMake = project.hasProperty('BUILD_WITH_CMAKE');
 
 android {
-    namespace "org.libsdl.app"
+    namespace = "org.libsdl.app"
     compileSdkVersion 35
+    ndkVersion = "28.2.13676358"
     defaultConfig {
         minSdkVersion 21
         targetSdkVersion 35
@@ -49,7 +50,16 @@ android {
 
     }
     lint {
-        abortOnError false
+        abortOnError = false
+    }
+}
+
+// Build the native code before merging assets, so files it places in assets are packaged.
+// This uses task names rather than the variant API, which was removed in AGP 9.
+tasks.configureEach { task ->
+    def match = task.name =~ /^merge(\w+)Assets$/
+    if (match.matches()) {
+        task.dependsOn(tasks.matching { it.name == "externalNativeBuild${match.group(1)}" })
     }
 }
 

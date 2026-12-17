@@ -229,7 +229,7 @@ NSVG_EXPORT void nsvgDelete(NSVGimage* image);
 
 static int nsvg__isspace(char c)
 {
-	return strchr(" \t\n\v\f\r", c) != 0;
+	return strchr(" \t\n\v\f\r", c) != NULL;
 }
 
 static int nsvg__isdigit(char c)
@@ -325,8 +325,8 @@ static void nsvg__parseElement(char* s,
 	}
 
 	// List terminator
-	attr[nattr++] = 0;
-	attr[nattr++] = 0;
+	attr[nattr++] = NULL;
+	attr[nattr++] = NULL;
 
 	// Call callbacks.
 	if (start && startelCb)
@@ -376,6 +376,7 @@ enum NSVGgradientUnits {
 };
 
 #define NSVG_MAX_DASHES 8
+#define NSVG_MAX_CLASSES 32
 
 enum NSVGunits {
 	NSVG_UNITS_USER,
@@ -448,12 +449,12 @@ typedef struct NSVGattrib
 	char visible;
 } NSVGattrib;
 
-typedef struct NSVGstyles
+typedef struct NSVGstyleDeclaration
 {
-	char*	name;
-	char* description;
-	struct NSVGstyles* next;
-} NSVGstyles;
+	char* className;
+	char* propertiesText;
+	struct NSVGstyleDeclaration* next;
+} NSVGstyleDeclaration;
 
 typedef struct NSVGparser
 {
@@ -464,7 +465,7 @@ typedef struct NSVGparser
 	int cpts;
 	NSVGpath* plist;
 	NSVGimage* image;
-	NSVGstyles* styles;
+	NSVGstyleDeclaration* styles;
 	NSVGgradientData* gradients;
 	NSVGshape* shapesTail;
 	float viewMinx, viewMiny, viewWidth, viewHeight;
@@ -669,14 +670,11 @@ error:
 	}
 	return NULL;
 }
-
-static void nsvg__deleteStyles(NSVGstyles* style) {
+static void nsvg__deleteStyles(NSVGstyleDeclaration* style) {
 	while (style) {
-		NSVGstyles *next = style->next;
-		if (style->name)
-			free(style->name);
-		if (style->description)
-			free(style->description);
+		NSVGstyleDeclaration* next = style->next;
+		free(style->className);
+		free(style->propertiesText);
 		free(style);
 		style = next;
 	}
@@ -1809,6 +1807,34 @@ static int nsvg__parseStrokeDashArray(NSVGparser* p, const char* str, float* str
 
 static void nsvg__parseStyle(NSVGparser* p, const char* str);
 
+// Apply any matching class styles for a "class" attribute value. We support only simple class
+// selectors. The class attribute may contain multiple space-separated class names.
+static void nsvg__applyClassStyles(NSVGparser* p, const char* value)
+{
+	const char* cur = value;
+	while (*cur) {
+		const char* classStart;
+		size_t classLen;
+		NSVGstyleDeclaration* style;
+
+		while (*cur && nsvg__isspace(*cur))
+			cur++;
+		if (!*cur)
+			break;
+
+		classStart = cur;
+		while (*cur && !nsvg__isspace(*cur))
+			cur++;
+		classLen = (size_t)(cur - classStart);
+
+		for (style = p->styles; style != NULL; style = style->next) {
+			if (strncmp(style->className, classStart, classLen) == 0 && style->className[classLen] == '\0') {
+				nsvg__parseStyle(p, style->propertiesText);
+			}
+		}
+	}
+}
+
 static int nsvg__parseAttr(NSVGparser* p, const char* name, const char* value)
 {
 	float xform[6];
@@ -1877,13 +1903,7 @@ static int nsvg__parseAttr(NSVGparser* p, const char* name, const char* value)
 		strncpy(attr->id, value, 63);
 		attr->id[63] = '\0';
 	} else if (strcmp(name, "class") == 0) {
-		NSVGstyles* style = p->styles;
-		while (style) {
-			if (strcmp(style->name + 1, value) == 0) {
-				nsvg__parseStyle(p, style->description);
-			}
-			style = style->next;
-		}
+		nsvg__applyClassStyles(p, value);
 	} else {
 		return 0;
 	}
@@ -2313,8 +2333,8 @@ static void nsvg__parsePath(NSVGparser* p, const char** attr)
 		} else {
 			tmp[0] = attr[i];
 			tmp[1] = attr[i + 1];
-			tmp[2] = 0;
-			tmp[3] = 0;
+			tmp[2] = NULL;
+			tmp[3] = NULL;
 			nsvg__parseAttribs(p, tmp);
 		}
 	}
@@ -2649,27 +2669,27 @@ static void nsvg__parseSVG(NSVGparser* p, const char** attr)
 				s = nsvg__parseNumber(s, buf, 64);
 				p->viewHeight = nsvg__atof(buf);
 			} else if (strcmp(attr[i], "preserveAspectRatio") == 0) {
-				if (strstr(attr[i + 1], "none") != 0) {
+				if (strstr(attr[i + 1], "none") != NULL) {
 					// No uniform scaling
 					p->alignType = NSVG_ALIGN_NONE;
 				} else {
 					// Parse X align
-					if (strstr(attr[i + 1], "xMin") != 0)
+					if (strstr(attr[i + 1], "xMin") != NULL)
 						p->alignX = NSVG_ALIGN_MIN;
-					else if (strstr(attr[i + 1], "xMid") != 0)
+					else if (strstr(attr[i + 1], "xMid") != NULL)
 						p->alignX = NSVG_ALIGN_MID;
-					else if (strstr(attr[i + 1], "xMax") != 0)
+					else if (strstr(attr[i + 1], "xMax") != NULL)
 						p->alignX = NSVG_ALIGN_MAX;
 					// Parse X align
-					if (strstr(attr[i + 1], "yMin") != 0)
+					if (strstr(attr[i + 1], "yMin") != NULL)
 						p->alignY = NSVG_ALIGN_MIN;
-					else if (strstr(attr[i + 1], "yMid") != 0)
+					else if (strstr(attr[i + 1], "yMid") != NULL)
 						p->alignY = NSVG_ALIGN_MID;
-					else if (strstr(attr[i + 1], "yMax") != 0)
+					else if (strstr(attr[i + 1], "yMax") != NULL)
 						p->alignY = NSVG_ALIGN_MAX;
 					// Parse meet/slice
 					p->alignType = NSVG_ALIGN_MEET;
-					if (strstr(attr[i + 1], "slice") != 0)
+					if (strstr(attr[i + 1], "slice") != NULL)
 						p->alignType = NSVG_ALIGN_SLICE;
 				}
 			}
@@ -2872,61 +2892,96 @@ static void nsvg__endElement(void* ud, const char* el)
 
 static char *nsvg__strndup(const char *s, size_t n)
 {
-	char *result;
-	size_t len = strlen(s);
-
-	if (n < len)
-		len = n;
-
-	result = (char *)malloc(len + 1);
-	if (!result)
+	char *result = (char *)malloc(n + 1);
+	if (result == NULL)
 		return NULL;
 
-	result[len] = '\0';
-	return (char *)memcpy(result, s, len);
+	memcpy(result, s, n);
+	result[n] = '\0';
+	return result;
 }
 
 static void nsvg__content(void* ud, const char* s)
 {
 	NSVGparser* p = (NSVGparser*)ud;
-	if (p->styleFlag) {
+	if (!p->styleFlag)
+		return;
 
-		int state = 0;
-		int class_count = 0;
-		const char* start = s;
-		while (*s) {
-			char c = *s;
-			if (state == 2) {
-				if (c == '{') {
-					start = s + 1;
-				} else if (c == '}') {
-					NSVGstyles *style = p->styles;
-					while (class_count > 0) {
-						style->description = nsvg__strndup(start, (size_t)(s - start));
-						style = style->next;
-						--class_count;
-					}
-					state = 0;
-				}
-			} else if (nsvg__isspace(c) || c == '{' || c == ',') {
-				if (state == 1) {
-					if (*start == '.') {
-						NSVGstyles* next = p->styles;
-						p->styles = (NSVGstyles*)malloc(sizeof(NSVGstyles));
-						p->styles->description = NULL;
-						p->styles->next = next;
-						p->styles->name = nsvg__strndup(start, (size_t)(s - start));
-						++class_count;
-					}
-					start = s + 1;
-					state = c == ',' ? 0 : 2;
-				}
-			} else if (state == 0) {
-				start = s;
-				state = 1;
+	// Parse all the styles inside the style block. Each style's content will be later processed using nsvg__parseStyle().
+	// Note: We only support selector lists of simple class selectors (e.g. ".foo, .bar { ... }").
+	while (*s) {
+		NSVGstyleDeclaration* styles[NSVG_MAX_CLASSES];
+		int nstyles = 0;
+		const char* propsStart;
+		const char* propsEnd;
+		int i;
+
+		// 1) Parse the selector list up to '{'. For each simple class selector ('.name'),
+		//    allocate a new NSVGstyleDeclaration into the local staging array. Styles are
+		//    only committed to p->styles in step 3 below, once their propertiesText has
+		//    also been allocated successfully.
+		while (*s && *s != '{') {
+			const char* selStart;
+			const char* selEnd;
+			NSVGstyleDeclaration* style;
+
+			while (*s && (nsvg__isspace(*s) || *s == ','))
+				s++;
+			if (!*s || *s == '{')
+				break;
+
+			selStart = s;
+			while (*s && !nsvg__isspace(*s) && *s != ',' && *s != '{')
+				s++;
+			selEnd = s;
+
+			if (*selStart != '.' || nstyles >= NSVG_MAX_CLASSES)
+				continue; // unsupported selector, or staging array full
+			selStart++; // strip leading '.'
+
+			style = (NSVGstyleDeclaration*)malloc(sizeof(NSVGstyleDeclaration));
+			if (style == NULL)
+				continue;
+			style->className = nsvg__strndup(selStart, (size_t)(selEnd - selStart));
+			if (style->className == NULL) {
+				free(style);
+				continue;
 			}
-			s++;
+			style->propertiesText = NULL;
+			style->next = NULL;
+			styles[nstyles++] = style;
 		}
+		if (!*s) {
+			// No '{' found - discard pending styles and stop.
+			for (i = 0; i < nstyles; i++) {
+				free(styles[i]->className);
+				free(styles[i]);
+			}
+			break;
+		}
+		s++; // advance past '{'
+
+		// 2) Find the end of the properties block (up to '}').
+		propsStart = s;
+		while (*s && *s != '}')
+			s++;
+		propsEnd = s;
+
+		// 3) Allocate propertiesText for each pending style. Commit successful ones to
+		//    p->styles (head-insertion); free any whose allocation fails.
+		for (i = 0; i < nstyles; i++) {
+			styles[i]->propertiesText = nsvg__strndup(propsStart, (size_t)(propsEnd - propsStart));
+			if (styles[i]->propertiesText == NULL) {
+				free(styles[i]->className);
+				free(styles[i]);
+			} else {
+				styles[i]->next = p->styles;
+				p->styles = styles[i];
+			}
+		}
+
+		if (*s)
+			s++; // advance past '}'
 	}
 }
 
@@ -3094,7 +3149,7 @@ static void nsvg__createGradients(NSVGparser* p)
 NSVG_EXPORT NSVGimage* nsvgParse(char* input, const char* units, float dpi)
 {
 	NSVGparser* p;
-	NSVGimage* ret = 0;
+	NSVGimage* ret = NULL;
 
 	p = nsvg__createParser();
 	if (p == NULL) {
