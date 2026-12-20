@@ -2,6 +2,9 @@
 
 #include <cstdint>
 
+struct SDL_Window;
+struct SDL_Renderer;
+
 // Configuration values shared by the game loop and rendering code.
 namespace GameConfig {
 // Stores an RGBA color value for SDL rendering operations.
@@ -30,5 +33,5 @@ inline constexpr int WindowCreationFailed = 11;
 inline constexpr int RendererCreationFailed = 12;
 }
 
-// Initializes SDL, runs the main game loop, and returns a process exit code.
-int RunGame();
+// Runs game setup and the game loop using the application resources created by main.
+int RunGame(SDL_Window* window, SDL_Renderer* renderer);

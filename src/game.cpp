@@ -1,48 +1,11 @@
 #include "game.h"
 
-#include <iostream>
 #include <SDL3/SDL.h>
 
 #include "player.h"
 
-// Initializes SDL, creates the window and renderer, and runs until exit.
-int RunGame() {
-
-    // Initialize SDL subsystems needed by the window and game.
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "SDL Initialization Failed", SDL_GetError(), nullptr);
-        SDL_Log("SDL_Init failed: %s", SDL_GetError());
-        return ExitCodes::SdlInitFailed;
-    }
-
-    // Create the resizable application window.
-    SDL_Window* window = SDL_CreateWindow(
-        "The Brass Crucible",
-        GameConfig::WindowWidth,
-        GameConfig::WindowHeight,
-        SDL_WINDOW_RESIZABLE
-    );
-    if (!window) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Window Creation Failed", SDL_GetError(), nullptr);
-        SDL_Log("Window creation failed: %s", SDL_GetError());
-        SDL_Quit();
-        return ExitCodes::WindowCreationFailed;
-    }
-
-    // Create a renderer that draws directly to the window.
-    SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
-    if (!renderer) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Renderer Creation Failed", SDL_GetError(), nullptr);
-        SDL_Log("Renderer creation failed: %s", SDL_GetError());
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return ExitCodes::RendererCreationFailed;
-    }
-
-    // Synchronize rendering with the display refresh rate by enabling VSync.
-    SDL_SetRenderVSync(renderer, 1);
-
-    // Create the player object that owns and renders placed images.
+// Runs the game loop and frame/update/render logic.
+int RunGame(SDL_Window* window, SDL_Renderer* renderer) {
     Player player;
 
     // Track elapsed time so animations can remain consistent across frame rates.
@@ -67,10 +30,12 @@ int RunGame() {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
+                break;
             }
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 if (event.key.key == SDLK_ESCAPE) {
                     running = false;
+                    break;
                 }
                 if (event.key.key == SDLK_F11) {
                     isFullscreen = !isFullscreen;
@@ -100,10 +65,5 @@ int RunGame() {
         SDL_RenderPresent(renderer);
     }
 
-    // Release SDL rendering resources before shutting down the subsystems.
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    std::cout << "Game exited successfully." << std::endl;
     return ExitCodes::Success;
 }
