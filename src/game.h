@@ -1,3 +1,15 @@
+/**
+ * @file game.h
+ * @brief Defines game configuration values, exit codes, and the main game loop function.
+ * 
+ * This header file provides shared constants for window dimensions, background color, and exit codes used throughout the game.
+ * It also declares the RunGame function, which encapsulates the main game loop logic.
+ * 
+ * @note This project uses the C++17 language standard version.
+ * @see src/game.cpp for the implementation of the RunGame function.
+ 
+ */
+
 #pragma once
 
 #include <cstdint>

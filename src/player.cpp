@@ -1,70 +1,34 @@
 #include "player.h"
 
-#include <utility>
+namespace {
+constexpr int CardCount = 5;
+constexpr float CardSize = 128.0f;
+constexpr float CardSpacing = 16.0f;
+constexpr float BottomMargin = 20.0f;
+}
 
-// The default constructor leaves the player's image collection empty.
-Player::Player() = default;
-
-// Reserved for future player movement and state updates.
-void Player::Update(const bool* keys, float dt, int windowWidth, int windowHeight) {}
-
-// Draw each placed image at its stored position and size.
-void Player::Render(SDL_Renderer* renderer) const {
-    for (const auto& placedImage : images) {
-        placedImage->image->Render(
+Player::Player(SDL_Renderer* renderer) {
+    cards.reserve(CardCount);
+    for (int i = 0; i < CardCount; ++i) {
+        cards.push_back(std::make_unique<Image>(
             renderer,
-            placedImage->x,
-            placedImage->y,
-            placedImage->width,
-            placedImage->height
-        );
+            "Assets/Art/Cards/Test_Card.png"
+        ));
     }
 }
 
-// Load and add an image, using natural dimensions for negative width or height values.
-int Player::AddImage(SDL_Renderer* renderer, const std::string& filePath,
-                     float x, float y, float width, float height) {
-    auto placedImage = std::make_unique<PlacedImage>();
-    placedImage->image = std::make_unique<Image>(renderer, filePath);
-    placedImage->x = x;
-    placedImage->y = y;
-
-    if (!placedImage->image->IsLoaded()) {
-        return -1;
-    }
-
-    placedImage->width = width < 0.0f ? placedImage->image->Width() : width;
-    placedImage->height = height < 0.0f ? placedImage->image->Height() : height;
-
-    const int imageId = static_cast<int>(images.size());
-    images.push_back(std::move(placedImage));
-    return imageId;
+void Player::Update(const bool* keys, float dt, int windowWidth, int windowHeight) {
+    this->windowWidth = windowWidth;
+    this->windowHeight = windowHeight;
 }
 
-// Move an existing placed image if the supplied ID is valid.
-void Player::SetImagePosition(int imageId, float x, float y) {
-    if (imageId >= 0 && imageId < static_cast<int>(images.size())) {
-        images[imageId]->x = x;
-        images[imageId]->y = y;
-    }
-}
+void Player::Render(SDL_Renderer* renderer) const {
+    const float totalWidth = (CardCount * CardSize) + ((CardCount - 1) * CardSpacing);
+    float x = (static_cast<float>(windowWidth) - totalWidth) / 2.0f;
+    const float y = static_cast<float>(windowHeight) - CardSize - BottomMargin;
 
-// Resize an existing placed image if the supplied ID is valid.
-void Player::SetImageSize(int imageId, float width, float height) {
-    if (imageId >= 0 && imageId < static_cast<int>(images.size())) {
-        images[imageId]->width = width;
-        images[imageId]->height = height;
+    for (const auto& card : cards) {
+        card->Render(renderer, x, y, CardSize, CardSize);
+        x += CardSize + CardSpacing;
     }
-}
-
-// Remove an image while preserving the relative order of later images.
-void Player::RemoveImage(int imageId) {
-    if (imageId >= 0 && imageId < static_cast<int>(images.size())) {
-        images.erase(images.begin() + imageId);
-    }
-}
-
-// Release all currently placed images and reset the collection.
-void Player::ClearImages() {
-    images.clear();
 }

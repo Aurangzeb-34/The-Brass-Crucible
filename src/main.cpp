@@ -1,24 +1,30 @@
 #include <SDL3/SDL_main.h>
 
 #include <SDL3/SDL.h>
+
 #include <iostream>
 
 #include "game.h"
 
-// Application entry point.
+// Entry point for the application. Initializes SDL, creates the window and renderer, and runs the game loop.
 int main(int argc, char* argv[]) {
+
+    // Initialize SDL with video, audio, and gamepad support.
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "SDL Initialization Failed", SDL_GetError(), nullptr);
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return ExitCodes::SdlInitFailed;
     }
 
+
+    // Create a resizable window for the game.
     SDL_Window* window = SDL_CreateWindow(
         "The Brass Crucible",
         GameConfig::WindowWidth,
         GameConfig::WindowHeight,
         SDL_WINDOW_RESIZABLE
     );
+    // Check if the window was created successfully and display an error message if not.
     if (!window) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Window Creation Failed", SDL_GetError(), nullptr);
         SDL_Log("Window creation failed: %s", SDL_GetError());
@@ -26,7 +32,10 @@ int main(int argc, char* argv[]) {
         return ExitCodes::WindowCreationFailed;
     }
 
+
+    // Create a renderer for the window to handle drawing operations.
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
+    // Check if the renderer was created successfully and display an error message if not.
     if (!renderer) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Renderer Creation Failed", SDL_GetError(), nullptr);
         SDL_Log("Renderer creation failed: %s", SDL_GetError());
@@ -34,20 +43,30 @@ int main(int argc, char* argv[]) {
         SDL_Quit();
         return ExitCodes::RendererCreationFailed;
     }
-
+    // Enable VSync to synchronize rendering with the display's refresh rate.
     SDL_SetRenderVSync(renderer, 1);
 
+
+
+
+    // Run the main game loop and capture the exit code.
     const int exitCode = RunGame(window, renderer);
 
+
+
+
+    // Clean up resources and exit SDL before terminating the application.
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
 
+    // Display a message box with the exit code if the game did not exit successfully.
     if (exitCode == ExitCodes::Success) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Game Exited Successfully", "The game exited successfully.", nullptr);
-        std::cout << "Game exited successfully." << std::endl;
+        SDL_Log("Game exited successfully.");
     } else {
-        std::cerr << "Game exited with error code: " << exitCode << std::endl;
+        const std::string message = "Game exited with error code: " + std::to_string(exitCode);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Game Error", message.c_str(), nullptr);
+        SDL_Log("Game exited with error code: %d", exitCode);
     }
 
     return exitCode;

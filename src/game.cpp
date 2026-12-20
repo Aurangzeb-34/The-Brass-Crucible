@@ -1,3 +1,14 @@
+/**
+ * @file game.cpp
+ * @brief Implements the main game loop and frame/update/render logic.
+ * 
+ * This source file contains the implementation of the RunGame function, which encapsulates the core game loop.
+ * It handles event processing, player state updates, and rendering operations using SDL.
+ * 
+ * @note This project uses the C++17 language standard version.
+ * @see src/game.h for the declaration of the RunGame function and shared game configuration values.
+ */
+
 #include "game.h"
 
 #include <SDL3/SDL.h>
@@ -6,7 +17,7 @@
 
 // Runs the game loop and frame/update/render logic.
 int RunGame(SDL_Window* window, SDL_Renderer* renderer) {
-    Player player;
+    Player player(renderer);
 
     // Track elapsed time so animations can remain consistent across frame rates.
     Uint64 lastTicks = SDL_GetTicksNS();
