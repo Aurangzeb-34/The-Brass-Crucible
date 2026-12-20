@@ -1,15 +1,3 @@
-/**
- * @file game.h
- * @brief Defines game configuration values, exit codes, and the main game loop function.
- * 
- * This header file provides shared constants for window dimensions, background color, and exit codes used throughout the game.
- * It also declares the RunGame function, which encapsulates the main game loop logic.
- * 
- * @note This project uses the C++17 language standard version.
- * @see src/game.cpp for the implementation of the RunGame function.
- 
- */
-
 #pragma once
 
 #include <cstdint>
@@ -17,33 +5,45 @@
 struct SDL_Window;
 struct SDL_Renderer;
 
-// Configuration values shared by the game loop and rendering code.
+/** @brief Contains configuration values for the game, such as window dimensions and background color. */
 namespace GameConfig {
-// Stores an RGBA color value for SDL rendering operations.
+/** @brief Represents an RGBA color with 8-bit channels. */
 struct Color {
-    std::uint8_t red;
-    std::uint8_t green;
-    std::uint8_t blue;
-    std::uint8_t alpha;
+    std::uint8_t red;   ///< Red channel.
+    std::uint8_t green; ///< Green channel.
+    std::uint8_t blue;  ///< Blue channel.
+    std::uint8_t alpha; ///< Alpha channel.
 };
 
-// Initial window dimensions in pixels.
+/// Initial window width in pixels.
 inline constexpr int WindowWidth = 1280;
+/// Initial window height in pixels.
 inline constexpr int WindowHeight = 720;
-// Clear color used for the game background.
+/// A dark cyan color used for the base game background.
 inline constexpr Color BackgroundColor{25, 35, 35, 255};
 }
 
-// Process exit codes from the categories defined in ExitCodes.txt.
+/** @brief Process exit codes from the categories defined in ExitCodes.txt. */
 namespace ExitCodes {
+/// Successful process termination.
 inline constexpr int Success = 0;
+/// General, unspecified error.
 inline constexpr int GeneralError = 1;
+/// Command-line or application launch error.
 inline constexpr int CliLaunchError = 2;
 
+/// SDL initialization failed.
 inline constexpr int SdlInitFailed = 10;
+/// Window creation failed.
 inline constexpr int WindowCreationFailed = 11;
+/// Renderer creation failed.
 inline constexpr int RendererCreationFailed = 12;
 }
 
-// Runs game setup and the game loop using the application resources created by main.
+/**
+ * @brief Runs the main game loop, handling events, updating game state, and rendering frames.
+ * @param window The SDL window to render to.
+ * @param renderer The SDL renderer to use for rendering.
+ * @return An exit code indicating the result of the game loop.
+ */
 int RunGame(SDL_Window* window, SDL_Renderer* renderer);

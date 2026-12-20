@@ -4,40 +4,81 @@
 
 #include <string>
 
+/** @brief Width and height of an image in pixels. */
 struct dimensions {
-    float width;
-    float height;
+    float width;  ///< Image width in pixels.
+    float height; ///< Image height in pixels.
 };
 
-// Owns an SDL texture loaded from an image file.
+/** @brief Owns an SDL texture loaded from an image file. */
 class Image {
 public:
-    // Loads a texture through the provided SDL renderer.
+    /**
+     * @brief Loads a texture through the provided SDL renderer.
+     * @param renderer Renderer used to create the texture.
+     * @param filePath Path to the image file.
+     */
     Image(SDL_Renderer* renderer, const std::string& filePath);
-    // Releases the SDL texture owned by this object.
+
+    /** @brief Releases the SDL texture owned by this object. */
     ~Image();
 
-    // Keep this resource-owning type non-copyable.
+    /** @brief Deleted copy constructor; Image instances are non-copyable. */
     Image(const Image&) = delete;
+
+    /**
+     * @brief Deleted copy assignment operator; Image instances are non-copyable.
+     * @return Reference to this image.
+     */
     Image& operator=(const Image&) = delete;
 
-    // Reports whether the image texture loaded successfully.
+    /**
+     * @brief Reports whether the image texture loaded successfully.
+     * @return true if the texture is loaded; false otherwise.
+     */
     bool IsLoaded() const;
-    // Returns the texture width in pixels.
+
+    /**
+     * @brief Returns the texture width in pixels.
+     * @return Texture width.
+     */
     float Width() const;
-    // Returns the texture height in pixels.
+
+    /**
+     * @brief Returns the texture height in pixels.
+     * @return Texture height.
+     */
     float Height() const;
-    // Return the texture dimensions in pixels.
+
+    /**
+     * @brief Returns the texture dimensions in pixels.
+     * @return Texture width and height in a dimensions struct.
+     */
     dimensions Dimensions() const;
-    // Renders at the texture's natural size.
+
+    /**
+     * @brief Renders at the texture's natural size.
+     * @param renderer Renderer used to draw the texture.
+     * @param x Destination X position.
+     * @param y Destination Y position.
+     */
     void Render(SDL_Renderer* renderer, float x, float y) const;
-    // Renders at an explicit destination width and height.
+    
+    /**
+     * @brief Renders at an explicit destination width and height.
+     * @param renderer Renderer used to draw the texture.
+     * @param x Destination X position.
+     * @param y Destination Y position.
+     * @param width Destination width.
+     * @param height Destination height.
+     */
     void Render(SDL_Renderer* renderer, float x, float y, float width, float height) const;
 
 private:
-    // The SDL texture; a null pointer indicates an unsuccessful load.
+    /// The SDL texture; a null pointer indicates an unsuccessful load.
     SDL_Texture* texture = nullptr;
-    // Cached dimensions reported by SDL for this texture.
+    /// Cached texture width reported by SDL.
     float width = 0.0f;
+    /// Cached texture height reported by SDL.
     float height = 0.0f;
 };

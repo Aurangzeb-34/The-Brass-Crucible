@@ -6,7 +6,7 @@
 Image::Image(SDL_Renderer* renderer, const std::string& filePath) {
     texture = IMG_LoadTexture(renderer, filePath.c_str());
     if (!texture) {
-        SDL_Log("Failed to load image '%s': %s", filePath.c_str(), SDL_GetError());
+        SDL_Log("Error: Failed to load image '%s': %s", filePath.c_str(), SDL_GetError());
         return;
     }
 

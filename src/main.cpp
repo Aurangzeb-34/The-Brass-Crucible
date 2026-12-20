@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <iostream>
+#include <string>
 
 #include "game.h"
 
@@ -31,6 +32,7 @@ int main(int argc, char* argv[]) {
         SDL_Quit();
         return ExitCodes::WindowCreationFailed;
     }
+    SDL_SetWindowFullscreen(window, true); // Start the game in fullscreen mode.
 
 
     // Create a renderer for the window to handle drawing operations.
@@ -43,10 +45,9 @@ int main(int argc, char* argv[]) {
         SDL_Quit();
         return ExitCodes::RendererCreationFailed;
     }
-    // Enable VSync to synchronize rendering with the display's refresh rate.
-    SDL_SetRenderVSync(renderer, 1);
+    SDL_SetRenderVSync(renderer, 1); // Set VSync to synchronize rendering with the display's refresh rate.
 
-
+    SDL_Log("%s", std::string(10, '\n').c_str());
 
 
     // Run the main game loop and capture the exit code.

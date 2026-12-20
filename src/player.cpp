@@ -1,3 +1,5 @@
+#include <iostream>
+
 #include "player.h"
 
 namespace {
@@ -18,6 +20,11 @@ Player::Player(SDL_Renderer* renderer) {
 }
 
 void Player::Update(const bool* keys, float dt, int windowWidth, int windowHeight) {
+    std::cout << "Player::Update called with dt: " << dt
+              << ", windowWidth: " << windowWidth
+              << ", windowHeight: " << windowHeight
+              << "Frame Rate: " << 1/dt << std::endl;
+
     this->windowWidth = windowWidth;
     this->windowHeight = windowHeight;
 }
