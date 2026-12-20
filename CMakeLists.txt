@@ -14,8 +14,6 @@ set(SDLIMAGE_VENDORED OFF CACHE BOOL "" FORCE)
 add_subdirectory(thirdparty/SDL)
 add_subdirectory(thirdparty/SDL_image)
 
-file(COPY Assets DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
-
 add_executable(The-Brass-Crucible WIN32
     src/main.cpp
     src/game.cpp
@@ -27,6 +25,14 @@ target_link_libraries(
     PRIVATE
     SDL3::SDL3
     SDL3_image::SDL3_image
+)
+
+add_custom_command(TARGET The-Brass-Crucible POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_FILE_DIR:The-Brass-Crucible>/Assets"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets"
+        "$<TARGET_FILE_DIR:The-Brass-Crucible>/Assets"
+    COMMENT "Copying assets beside The-Brass-Crucible"
 )
 
 if(MINGW)
