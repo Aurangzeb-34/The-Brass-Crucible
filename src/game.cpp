@@ -10,6 +10,7 @@ int RunGame() {
 
     // Initialize SDL subsystems needed by the window and game.
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "SDL Initialization Failed", SDL_GetError(), nullptr);
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return ExitCodes::SdlInitFailed;
     }
@@ -22,6 +23,7 @@ int RunGame() {
         SDL_WINDOW_RESIZABLE
     );
     if (!window) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Window Creation Failed", SDL_GetError(), nullptr);
         SDL_Log("Window creation failed: %s", SDL_GetError());
         SDL_Quit();
         return ExitCodes::WindowCreationFailed;
@@ -30,6 +32,7 @@ int RunGame() {
     // Create a renderer that draws directly to the window.
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
     if (!renderer) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Renderer Creation Failed", SDL_GetError(), nullptr);
         SDL_Log("Renderer creation failed: %s", SDL_GetError());
         SDL_DestroyWindow(window);
         SDL_Quit();
