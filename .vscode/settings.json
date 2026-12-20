@@ -5,6 +5,5 @@
     "gitdoc.pushMode": "push",
     "files.autoSave": "afterDelay",
     "files.autoSaveDelay": 5000,
-    "jdk.project.jdkhome": "${workspaceFolder}/thirdparty/oracleJdk-27",
     "vim.useCtrlKeys": false
 }
