@@ -17,8 +17,9 @@ public:
      * @brief Loads a texture through the provided SDL renderer.
      * @param renderer Renderer used to create the texture.
      * @param filePath Path to the image file.
+     * @param alpha Texture alpha from 0 (fully transparent) to 255 (fully opaque).
      */
-    Image(SDL_Renderer* renderer, const std::string& filePath);
+    Image(SDL_Renderer* renderer, const std::string& filePath, Uint8 alpha = SDL_ALPHA_OPAQUE);
 
     /** @brief Releases the SDL texture owned by this object. */
     ~Image();

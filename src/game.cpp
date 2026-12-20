@@ -12,7 +12,7 @@ int RunGame(SDL_Window* window, SDL_Renderer* renderer) {
     // Track elapsed time so animations can remain consistent across frame rates.
     Uint64 lastTicks = SDL_GetTicksNS();
     bool running = true;
-    bool isFullscreen = true; // Start the game in fullscreen mode.
+    bool isFullscreen = false; // Start the game in fullscreen mode.
     // Stores events returned by SDL between frames.
     SDL_Event event;
 
@@ -53,15 +53,26 @@ int RunGame(SDL_Window* window, SDL_Renderer* renderer) {
         // Update player state before drawing the current frame.
         player.Update(SDL_GetKeyboardState(nullptr), dt, curW, curH);
 
-        // Draw the background, player, and completed frame.
+        // Transparent SDL windows require premultiplied RGB for the clear.
+        // SDL_BLENDMODE_NONE is used for the clear; rendered textures blend normally.
+        const unsigned int alpha = GameConfig::BackgroundColor.alpha;
+        const Uint8 premultipliedRed =
+            static_cast<Uint8>((GameConfig::BackgroundColor.red * alpha + 127) / 255);
+        const Uint8 premultipliedGreen =
+            static_cast<Uint8>((GameConfig::BackgroundColor.green * alpha + 127) / 255);
+        const Uint8 premultipliedBlue =
+            static_cast<Uint8>((GameConfig::BackgroundColor.blue * alpha + 127) / 255);
+
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
         SDL_SetRenderDrawColor(
             renderer,
-            GameConfig::BackgroundColor.red,
-            GameConfig::BackgroundColor.green,
-            GameConfig::BackgroundColor.blue,
-            GameConfig::BackgroundColor.alpha
+            premultipliedRed,
+            premultipliedGreen,
+            premultipliedBlue,
+            static_cast<Uint8>(alpha)
         );
         SDL_RenderClear(renderer);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
         player.Render(renderer);
         SDL_RenderPresent(renderer);
     }

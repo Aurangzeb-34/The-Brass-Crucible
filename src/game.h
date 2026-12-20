@@ -20,7 +20,7 @@ inline constexpr int WindowWidth = 1280;
 /// Initial window height in pixels.
 inline constexpr int WindowHeight = 720;
 /// A dark cyan color used for the base game background.
-inline constexpr Color BackgroundColor{25, 35, 35, 255};
+inline constexpr Color BackgroundColor{25, 35, 35, 0};
 }
 
 /** @brief Process exit codes from the categories defined in ExitCodes.txt. */

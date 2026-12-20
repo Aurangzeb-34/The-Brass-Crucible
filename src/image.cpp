@@ -3,11 +3,24 @@
 #include <SDL3_image/SDL_image.h>
 
 // Load a texture and cache its dimensions on successful construction.
-Image::Image(SDL_Renderer* renderer, const std::string& filePath) {
+Image::Image(SDL_Renderer* renderer, const std::string& filePath, Uint8 alpha) {
+
+    // Load the texture from the specified file path using SDL_image.
     texture = IMG_LoadTexture(renderer, filePath.c_str());
+    // If the texture failed to load, log an error message and leave the texture pointer as nullptr.
     if (!texture) {
         SDL_Log("Error: Failed to load image '%s': %s", filePath.c_str(), SDL_GetError());
         return;
+    }
+
+    // Enable blending for the texture and set its alpha modulation. Log errors if these operations fail.
+    if (!SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND)) {
+        SDL_Log("Error: Failed to enable texture blending for '%s': %s", filePath.c_str(), SDL_GetError());
+    }
+
+    // Set the texture's alpha modulation to the specified alpha value. Log an error if this operation fails.
+    if (!SDL_SetTextureAlphaMod(texture, alpha)) {
+        SDL_Log("Error: Failed to set texture alpha for '%s': %s", filePath.c_str(), SDL_GetError());
     }
 
     SDL_GetTextureSize(texture, &width, &height);

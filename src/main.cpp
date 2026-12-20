@@ -23,7 +23,7 @@ int main(int argc, char* argv[]) {
         "The Brass Crucible",
         GameConfig::WindowWidth,
         GameConfig::WindowHeight,
-        SDL_WINDOW_RESIZABLE
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_TRANSPARENT
     );
     // Check if the window was created successfully and display an error message if not.
     if (!window) {
@@ -32,8 +32,7 @@ int main(int argc, char* argv[]) {
         SDL_Quit();
         return ExitCodes::WindowCreationFailed;
     }
-    SDL_SetWindowFullscreen(window, true); // Start the game in fullscreen mode.
-
+    SDL_MaximizeWindow(window); // Maximize the window to fill the screen on startup.
 
     // Create a renderer for the window to handle drawing operations.
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
@@ -48,6 +47,8 @@ int main(int argc, char* argv[]) {
     SDL_SetRenderVSync(renderer, 1); // Set VSync to synchronize rendering with the display's refresh rate.
 
     SDL_Log("%s", std::string(10, '\n').c_str());
+
+
 
 
     // Run the main game loop and capture the exit code.
