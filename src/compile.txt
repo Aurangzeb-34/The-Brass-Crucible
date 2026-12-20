@@ -1,5 +1,8 @@
+# Compile for linux.
 cmake -B build/linux -DCMAKE_BUILD_TYPE=Debug && cmake --build build/linux -j$(nproc) && ./build/linux/The-Brass-Crucible
 
+# Compile for linux then timeout after 1 second.
+cmake -B build/linux -DCMAKE_BUILD_TYPE=Debug && cmake --build build/linux -j$(nproc) && timeout 1s ./build/linux/The-Brass-Crucible
 
 
 # Update SDL and SDL_image to their latest release tags.

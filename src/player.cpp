@@ -23,7 +23,7 @@ void Player::Update(const bool* keys, float dt, int windowWidth, int windowHeigh
     std::cout << "Player::Update called with dt: " << dt
               << ", windowWidth: " << windowWidth
               << ", windowHeight: " << windowHeight
-              << "Frame Rate: " << 1/dt << std::endl;
+              << ", Frame Rate: " << 1/dt << std::endl;
 
     this->windowWidth = windowWidth;
     this->windowHeight = windowHeight;
