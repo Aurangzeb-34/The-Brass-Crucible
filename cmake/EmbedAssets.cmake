@@ -11,6 +11,9 @@ unsigned char HexDigit(char value) {
     if (value >= '0' && value <= '9') {
         return static_cast<unsigned char>(value - '0');
     }
+    if (value >= 'a' && value <= 'f') {
+        return static_cast<unsigned char>(value - 'a' + 10);
+    }
     return static_cast<unsigned char>(value - 'A' + 10);
 }
 
@@ -88,12 +91,3 @@ string(APPEND source
     "}\n"
 )
 file(WRITE "${OUTPUT_CPP}" "${source}")
-
-file(WRITE "${OUTPUT_H}" [=[
-#pragma once
-
-#include <span>
-#include <string_view>
-
-std::span<const unsigned char> FindEmbeddedAsset(std::string_view path);
-]=])

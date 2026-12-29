@@ -19,15 +19,13 @@ file(GLOB_RECURSE EMBEDDED_ASSET_FILES CONFIGURE_DEPENDS
 )
 set(GENERATED_ASSET_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(GENERATED_ASSET_CPP "${GENERATED_ASSET_DIR}/embedded_assets.cpp")
-set(GENERATED_ASSET_H "${GENERATED_ASSET_DIR}/embedded_assets.h")
 
 add_custom_command(
-    OUTPUT "${GENERATED_ASSET_CPP}" "${GENERATED_ASSET_H}"
+    OUTPUT "${GENERATED_ASSET_CPP}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${GENERATED_ASSET_DIR}"
     COMMAND "${CMAKE_COMMAND}"
         "-DASSETS_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/Assets"
         "-DOUTPUT_CPP=${GENERATED_ASSET_CPP}"
-        "-DOUTPUT_H=${GENERATED_ASSET_H}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedAssets.cmake"
     DEPENDS
         ${EMBEDDED_ASSET_FILES}
@@ -41,9 +39,12 @@ add_executable(The-Brass-Crucible WIN32
     src/game.cpp
     src/image.cpp
     src/player.cpp
+    src/embedded_assets.h
     "${GENERATED_ASSET_CPP}"
 )
-target_include_directories(The-Brass-Crucible PRIVATE "${GENERATED_ASSET_DIR}")
+target_include_directories(The-Brass-Crucible PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 target_link_libraries(
     The-Brass-Crucible
     PRIVATE
