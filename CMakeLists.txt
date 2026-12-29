@@ -39,7 +39,6 @@ add_executable(The-Brass-Crucible WIN32
     src/game.cpp
     src/image.cpp
     src/player.cpp
-    src/embedded_assets.h
     "${GENERATED_ASSET_CPP}"
 )
 target_include_directories(The-Brass-Crucible PRIVATE

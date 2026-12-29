@@ -1,3 +1,5 @@
+EXIT CODES
+
 0:      Success / Clean Exit
 1:      General Error
 2:      CLI / Launch Error

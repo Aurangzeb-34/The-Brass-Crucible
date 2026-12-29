@@ -5,8 +5,6 @@
 #include <array>
 #include <filesystem>
 
-#include "embedded_assets.h"
-
 namespace {
 constexpr int MissingTextureSize = 16;
 constexpr int MissingTextureCellSize = MissingTextureSize / 2;
@@ -56,12 +54,13 @@ SDL_Texture* CreateMissingTexture(SDL_Renderer* renderer) {
 Image::Image(SDL_Renderer* renderer, const std::string& filePath, Uint8 alpha) {
     const std::string embeddedPath =
         std::filesystem::path(filePath).lexically_normal().generic_string();
-    const auto embeddedImage = FindEmbeddedAsset(embeddedPath);
-    if (embeddedImage.empty()) {
+    const image_detail::EmbeddedAssetView embeddedImage =
+        image_detail::FindEmbeddedAsset(embeddedPath);
+    if (!embeddedImage.data || embeddedImage.size == 0) {
         SDL_Log("Error: Image '%s' was not found in embedded assets.", embeddedPath.c_str());
     } else {
         SDL_IOStream* imageStream =
-            SDL_IOFromConstMem(embeddedImage.data(), embeddedImage.size());
+            SDL_IOFromConstMem(embeddedImage.data, embeddedImage.size);
         if (!imageStream) {
             SDL_Log("Error: Failed to open embedded image '%s': %s",
                     embeddedPath.c_str(), SDL_GetError());

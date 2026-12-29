@@ -1,9 +1,8 @@
 file(GLOB_RECURSE assets LIST_DIRECTORIES false "${ASSETS_ROOT}/*")
 
 set(source [=[
-#include "embedded_assets.h"
+#include <image.h>
 
-#include <string_view>
 #include <vector>
 
 namespace {
@@ -17,7 +16,7 @@ unsigned char HexDigit(char value) {
     return static_cast<unsigned char>(value - 'A' + 10);
 }
 
-std::vector<unsigned char> DecodeHex(std::string_view hex) {
+std::vector<unsigned char> DecodeHex(const std::string& hex) {
     std::vector<unsigned char> bytes;
     bytes.reserve(hex.size() / 2);
     for (std::size_t i = 0; i < hex.size(); i += 2) {
@@ -61,7 +60,7 @@ foreach(asset IN LISTS assets)
     string(APPEND source "    ;\n")
 
     string(APPEND source
-        "std::span<const unsigned char> DecodeAsset${asset_index}() {\n"
+        "image_detail::EmbeddedAssetView DecodeAsset${asset_index}() {\n"
         "    static const std::vector<unsigned char> bytes = DecodeHex(asset_${asset_index}_hex);\n"
         "    return {bytes.data(), bytes.size()};\n"
         "}\n\n"
@@ -74,20 +73,22 @@ endforeach()
 
 string(APPEND source
     "struct AssetRecord {\n"
-    "    std::string_view path;\n"
-    "    std::span<const unsigned char> (*decode)();\n"
+    "    const char* path;\n"
+    "    image_detail::EmbeddedAssetView (*decode)();\n"
     "};\n\n"
     "constexpr AssetRecord assets[] = {\n"
     "${asset_records}"
     "};\n"
     "}\n\n"
-    "std::span<const unsigned char> FindEmbeddedAsset(std::string_view path) {\n"
+    "namespace image_detail {\n"
+    "EmbeddedAssetView FindEmbeddedAsset(const std::string& path) {\n"
     "    for (const auto& asset : assets) {\n"
     "        if (asset.path == path) {\n"
     "            return asset.decode();\n"
     "        }\n"
     "    }\n"
-    "    return {};\n"
+    "    return {nullptr, 0};\n"
+    "}\n"
     "}\n"
 )
 file(WRITE "${OUTPUT_CPP}" "${source}")

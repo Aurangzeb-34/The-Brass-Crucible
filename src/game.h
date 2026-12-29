@@ -23,7 +23,7 @@ inline constexpr int WindowHeight = 720;
 inline constexpr Color BackgroundColor{25, 35, 35, 255};
 }
 
-/** @brief Process exit codes from the categories defined in ExitCodes.txt. */
+/** @brief Process exit codes documented in docs/exit-codes.txt. */
 namespace ExitCodes {
 /// Successful process termination.
 inline constexpr int Success = 0;

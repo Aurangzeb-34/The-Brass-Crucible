@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstddef>
 #include <string>
 
 /** @brief Width and height of an image in pixels. */
@@ -9,6 +10,15 @@ struct dimensions {
     float width;  ///< Image width in pixels.
     float height; ///< Image height in pixels.
 };
+
+namespace image_detail {
+struct EmbeddedAssetView {
+    const unsigned char* data;
+    std::size_t size;
+};
+
+EmbeddedAssetView FindEmbeddedAsset(const std::string& path);
+}
 
 /** @brief Owns an SDL texture loaded from the executable's embedded assets. */
 class Image {
