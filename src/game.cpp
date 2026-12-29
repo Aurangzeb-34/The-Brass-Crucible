@@ -21,9 +21,8 @@ int RunGame(SDL_Window* window, SDL_Renderer* renderer) {
     }
     SDL_PumpEvents();
 
-
     bool isFullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-    std::cout << isFullscreen << std::endl;
+    
     // Stores events returned by SDL between frames.
     SDL_Event event;
 
