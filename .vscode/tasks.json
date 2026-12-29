@@ -15,6 +15,18 @@
                 "panel": "shared",
                 "clear": true
             }
+        },
+        {
+            "label": "Build Linux Only",
+            "type": "shell",
+            "command": "cmake -B build/linux -DCMAKE_BUILD_TYPE=Debug && cmake --build build/linux -j$(nproc)",
+            "group": "build",
+            "problemMatcher": ["$gcc"],
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared",
+                "clear": true
+            }
         }
     ]
 }
