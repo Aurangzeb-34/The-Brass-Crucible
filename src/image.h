@@ -10,13 +10,13 @@ struct dimensions {
     float height; ///< Image height in pixels.
 };
 
-/** @brief Owns an SDL texture loaded from an image file. */
+/** @brief Owns an SDL texture loaded from the executable's embedded assets. */
 class Image {
 public:
     /**
-     * @brief Loads a texture through the provided SDL renderer.
+     * @brief Loads an embedded texture through the provided SDL renderer.
      * @param renderer Renderer used to create the texture.
-     * @param filePath Path to the image file.
+     * @param filePath Asset path, such as "Assets/Art/Cards/Test_Card.png".
      * @param alpha Texture alpha from 0 (fully transparent) to 255 (fully opaque).
      */
     Image(SDL_Renderer* renderer, const std::string& filePath, Uint8 alpha = SDL_ALPHA_OPAQUE);
@@ -76,8 +76,10 @@ public:
     void Render(SDL_Renderer* renderer, float x, float y, float width, float height) const;
 
 private:
-    /// The SDL texture; a null pointer indicates an unsuccessful load.
+    /// The loaded or fallback SDL texture.
     SDL_Texture* texture = nullptr;
+    /// Whether the requested image file loaded successfully.
+    bool loaded = false;
     /// Cached texture width reported by SDL.
     float width = 0.0f;
     /// Cached texture height reported by SDL.
