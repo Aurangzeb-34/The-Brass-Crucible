@@ -32,7 +32,8 @@ int main(int argc, char* argv[]) {
         SDL_Quit();
         return ExitCodes::WindowCreationFailed;
     }
-    SDL_MaximizeWindow(window); // Maximize the window to fill the screen on startup.
+    //SDL_MaximizeWindow(window); // Maximize the window to fill the screen on startup.
+    SDL_SetWindowFullscreen(window, false); // Start the game in fullscreen mode.
 
     // Create a renderer for the window to handle drawing operations.
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);

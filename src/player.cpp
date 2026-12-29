@@ -20,11 +20,12 @@ Player::Player(SDL_Renderer* renderer) {
 }
 
 void Player::Update(const bool* keys, float dt, int windowWidth, int windowHeight) {
+    /*
     std::cout << "Player::Update called with dt: " << dt
               << ", windowWidth: " << windowWidth
               << ", windowHeight: " << windowHeight
-              << ", Frame Rate: " << 1/dt << std::endl;
-
+              << ", Frame Rate: " << 1/dt << std::endl;*/
+    
     this->windowWidth = windowWidth;
     this->windowHeight = windowHeight;
 }
@@ -32,7 +33,7 @@ void Player::Update(const bool* keys, float dt, int windowWidth, int windowHeigh
 void Player::Render(SDL_Renderer* renderer) const {
     const float totalWidth = (CardCount * CardSize) + ((CardCount - 1) * CardSpacing);
     float x = (static_cast<float>(windowWidth) - totalWidth) / 2.0f;
-    const float y = static_cast<float>(windowHeight) - CardSize - BottomMargin;
+    float y = static_cast<float>(windowHeight) - CardSize - BottomMargin;
 
     for (const auto& card : cards) {
         card->Render(renderer, x, y, CardSize, CardSize);

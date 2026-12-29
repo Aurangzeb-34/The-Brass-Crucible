@@ -1,3 +1,5 @@
+#include <iostream>
+
 #include "game.h"
 
 #include <SDL3/SDL.h>
@@ -12,7 +14,16 @@ int RunGame(SDL_Window* window, SDL_Renderer* renderer) {
     // Track elapsed time so animations can remain consistent across frame rates.
     Uint64 lastTicks = SDL_GetTicksNS();
     bool running = true;
-    bool isFullscreen = false; // Start the game in fullscreen mode.
+
+    // Synchronize the window state with the underlying platform to ensure proper rendering.
+    if (!SDL_SyncWindow(window)) {
+        SDL_Log("Could not synchronize window state: %s", SDL_GetError());
+    }
+    SDL_PumpEvents();
+
+
+    bool isFullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+    std::cout << isFullscreen << std::endl;
     // Stores events returned by SDL between frames.
     SDL_Event event;
 
