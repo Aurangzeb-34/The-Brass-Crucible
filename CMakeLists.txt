@@ -31,7 +31,7 @@ add_custom_command(
         ${EMBEDDED_ASSET_FILES}
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedAssets.cmake"
     VERBATIM
-    COMMENT "Embedding game assets"
+    COMMENT "Embedding game assets. (May take a while on first build.)"
 )
 
 add_executable(The-Brass-Crucible WIN32
